@@ -1,0 +1,259 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User age verification details and selected roleplay content mode.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching Firebase Auth."
+        },
+        "birthYear": {
+          "type": "integer",
+          "description": "4-digit birth year (1900..2026)."
+        },
+        "birthMonth": {
+          "type": "integer",
+          "description": "Birth month (1..12)."
+        },
+        "birthDay": {
+          "type": "integer",
+          "description": "Birth day of month (1..31)."
+        },
+        "contentMode": {
+          "type": "string",
+          "enum": ["NON_NSFW", "NSFW"],
+          "description": "Active content mode: NON_NSFW (all ages) or NSFW (verified 18+)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on updates."
+        }
+      },
+      "required": [
+        "userId",
+        "birthYear",
+        "birthMonth",
+        "birthDay",
+        "contentMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoleplaySession": {
+      "title": "RoleplaySession",
+      "description": "A user-owned roleplay session with custom AI persona, scenario, and user character name.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching Firebase Auth."
+        },
+        "aiName": {
+          "type": "string",
+          "description": "Name of the AI roleplay character."
+        },
+        "personality": {
+          "type": "string",
+          "description": "Traits, background, and emotional tone of the AI character."
+        },
+        "scenario": {
+          "type": "string",
+          "description": "Opening world setting and roleplay scenario."
+        },
+        "userName": {
+          "type": "string",
+          "description": "Name of the user's character in the roleplay."
+        },
+        "genre": {
+          "type": "string",
+          "description": "Fiction genre label such as Fantasi, Sci-Fi, Misteri, or Romansa."
+        },
+        "countryName": {
+          "type": "string",
+          "description": "Country or world setting name for the roleplay background."
+        },
+        "countryFlag": {
+          "type": "string",
+          "description": "Country emblem or flag emoji distinguishing the RP country setting."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Local currency name/symbol used in the RP country setting."
+        },
+        "multiCharacterMode": {
+          "type": "boolean",
+          "description": "Whether 2 to 10 named AI characters participate in this session."
+        },
+        "extraAiCharacters": {
+          "type": "array",
+          "maxItems": 9,
+          "description": "Up to 9 additional named AI characters (max 10 total including aiName)."
+        },
+        "sideCharactersEnabled": {
+          "type": "boolean",
+          "description": "Whether AI dynamically creates and voices supporting/side characters (NPCs) outside the main AI cast."
+        },
+        "npcBots": {
+          "type": "array",
+          "maxItems": 12,
+          "description": "Up to 12 saved custom Bot NPCs (name and role) available for on-demand summoning in this session."
+        },
+        "sessionMemory": {
+          "type": "string",
+          "description": "Persistent story facts, relationship state, and lore summary for this session."
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "description": "Short preview of the latest message in the session."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on updates."
+        }
+      },
+      "required": [
+        "userId",
+        "aiName",
+        "personality",
+        "scenario",
+        "userName",
+        "genre",
+        "countryName",
+        "countryFlag",
+        "currency",
+        "multiCharacterMode",
+        "extraAiCharacters",
+        "sideCharactersEnabled",
+        "lastMessagePreview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single user or model message within a roleplay session.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching Firebase Auth."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Parent roleplay session document ID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "model"],
+          "description": "Speaker role matching Gemini Chat history ('user' or 'model')."
+        },
+        "text": {
+          "type": "string",
+          "description": "Roleplay message text containing dialogue and/or *narration*."
+        },
+        "sequenceNumber": {
+          "type": "integer",
+          "description": "Monotonic turn ordering index within the session."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on updates."
+        }
+      },
+      "required": [
+        "userId",
+        "sessionId",
+        "role",
+        "text",
+        "sequenceNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PersonalSettings": {
+      "title": "PersonalSettings",
+      "description": "User personal AI intelligence settings, mode-specific instructions, dialogue guidelines, and app preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner UID matching Firebase Auth." },
+        "personalIntelligenceEnabled": { "type": "boolean", "description": "Whether personal intelligence memory and mode tuning are active." },
+        "personalMemory": { "type": "string", "description": "User preferences and personal context remembered across sessions." },
+        "nonNsfwIntelligence": { "type": "string", "description": "Custom personal AI intelligence applied in Non-NSFW mode." },
+        "nsfwIntelligence": { "type": "string", "description": "Custom personal AI intelligence applied in verified 18+ NSFW mode." },
+        "dialogueGuidelines": { "type": "string", "description": "Custom dialogue writing rules and style directives." },
+        "dialoguePov": { "type": "string", "enum": ["AUTO", "FIRST_PERSON", "SECOND_PERSON", "THIRD_PERSON"] },
+        "responseLength": { "type": "string", "enum": ["CONCISE", "BALANCED", "DETAILED", "VERY_DETAILED", "NOVEL"] },
+        "dialogueTone": { "type": "string", "enum": ["NATURAL", "CINEMATIC", "DRAMATIC"] },
+        "temperature": { "type": "number", "description": "Model creativity temperature between 0.2 and 1.5." },
+        "historyTurnLimit": { "type": "integer", "description": "Maximum chat history messages sent to model (0 = all)." },
+        "showQuickDialogueHints": { "type": "boolean", "description": "Whether quick dialogue hint chips are visible in the chat bar." },
+        "autoScrollStreaming": { "type": "boolean", "description": "Whether chat automatically scrolls during AI streaming." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "personalIntelligenceEnabled",
+        "personalMemory",
+        "nonNsfwIntelligence",
+        "nsfwIntelligence",
+        "dialogueGuidelines",
+        "dialoguePov",
+        "responseLength",
+        "dialogueTone",
+        "temperature",
+        "historyTurnLimit",
+        "showQuickDialogueHints",
+        "autoScrollStreaming",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "User age verification and active content mode settings."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": {
+        "$ref": "#/entities/PersonalSettings"
+      },
+      "description": "User-owned personal intelligence, dialogue guidelines, and app settings."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/RoleplaySession"
+      },
+      "description": "Roleplay sessions owned by an authenticated user."
+    },
+    "/users/{userId}/sessions/{sessionId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ChatMessage"
+      },
+      "description": "Chronological roleplay messages belonging to a user's session."
+    }
+  }
+}

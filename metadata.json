@@ -1,0 +1,6 @@
+{
+  "name": "G.RP",
+  "description": "Aplikasi roleplay AI imersif dengan persona kustom, skenario dinamis, dan percakapan streaming cerdas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

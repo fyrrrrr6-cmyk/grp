@@ -1,0 +1,344 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdult(year, month, day) {
+      return (request.time.year() - year > 18) ||
+             (request.time.year() - year == 18 &&
+              (request.time.month() > month ||
+               (request.time.month() == month && request.time.day() >= day)));
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.birthYear is int && data.birthYear >= 1900 && data.birthYear <= request.time.year() &&
+             data.birthMonth is int && data.birthMonth >= 1 && data.birthMonth <= 12 &&
+             data.birthDay is int && data.birthDay >= 1 && data.birthDay <= 31 &&
+             data.contentMode is string &&
+             (
+               data.contentMode == 'NON_NSFW' ||
+               (data.contentMode == 'NSFW' && isAdult(data.birthYear, data.birthMonth, data.birthDay))
+             );
+    }
+
+    function isVerifiedAdultUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+             isAdult(
+               get(/databases/$(database)/documents/users/$(userId)).data.birthYear,
+               get(/databases/$(database)/documents/users/$(userId)).data.birthMonth,
+               get(/databases/$(database)/documents/users/$(userId)).data.birthDay
+             );
+    }
+
+    function isValidPersonalSettings(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.personalIntelligenceEnabled is bool &&
+             data.personalMemory is string &&
+             data.nonNsfwIntelligence is string &&
+             data.nsfwIntelligence is string &&
+             data.dialogueGuidelines is string &&
+             data.dialoguePov is string &&
+             data.dialoguePov in ['AUTO', 'FIRST_PERSON', 'SECOND_PERSON', 'THIRD_PERSON'] &&
+             data.responseLength is string &&
+             data.responseLength in ['CONCISE', 'BALANCED', 'DETAILED', 'VERY_DETAILED', 'NOVEL'] &&
+             data.dialogueTone is string &&
+             data.dialogueTone in ['NATURAL', 'CINEMATIC', 'DRAMATIC'] &&
+             data.temperature is number && data.temperature >= 0.2 && data.temperature <= 1.5 &&
+             data.historyTurnLimit is int && data.historyTurnLimit >= 0 && data.historyTurnLimit <= 200 &&
+             data.showQuickDialogueHints is bool &&
+             data.autoScrollStreaming is bool;
+    }
+
+    function isValidSessionBase(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.aiName is string && data.aiName.size() >= 1 &&
+             data.personality is string && data.personality.size() >= 1 &&
+             data.scenario is string && data.scenario.size() >= 1 &&
+             data.userName is string && data.userName.size() >= 1 &&
+             data.genre is string && data.genre.size() >= 1 &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 300;
+    }
+
+    function isValidSessionCountryFields(data) {
+      return data.countryName is string && data.countryName.size() >= 1 && data.countryName.size() <= 100 &&
+             data.countryFlag is string && data.countryFlag.size() >= 1 && data.countryFlag.size() <= 32 &&
+             data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 80;
+    }
+
+    function isValidSessionCastFields(data) {
+      return data.multiCharacterMode is bool &&
+             data.extraAiCharacters is list &&
+             data.extraAiCharacters.size() <= 9 &&
+             (!data.multiCharacterMode || data.extraAiCharacters.size() >= 1) &&
+             data.sideCharactersEnabled is bool;
+    }
+
+    function isValidSession(data) {
+      return isValidSessionBase(data) &&
+             isValidSessionCountryFields(data) &&
+             isValidSessionCastFields(data) &&
+             (!('npcBots' in data) || (data.npcBots is list && data.npcBots.size() <= 12)) &&
+             (!('sessionMemory' in data) || (data.sessionMemory is string && data.sessionMemory.size() <= 8000));
+    }
+
+    function isValidSessionUpdate(data) {
+      return isValidSessionBase(data) &&
+             (!('countryName' in data) || (data.countryName is string && data.countryName.size() >= 1 && data.countryName.size() <= 100)) &&
+             (!('countryFlag' in data) || (data.countryFlag is string && data.countryFlag.size() >= 1 && data.countryFlag.size() <= 32)) &&
+             (!('currency' in data) || (data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 80)) &&
+             (!('multiCharacterMode' in data) || data.multiCharacterMode is bool) &&
+             (!('extraAiCharacters' in data) || (data.extraAiCharacters is list && data.extraAiCharacters.size() <= 9)) &&
+             (!('sideCharactersEnabled' in data) || data.sideCharactersEnabled is bool) &&
+             (!('npcBots' in data) || (data.npcBots is list && data.npcBots.size() <= 12)) &&
+             (!('sessionMemory' in data) || (data.sessionMemory is string && data.sessionMemory.size() <= 8000));
+    }
+
+    function isValidMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.sessionId is string && isValidId(data.sessionId) &&
+             data.role is string && (data.role == 'user' || data.role == 'model') &&
+             data.text is string && data.text.size() >= 1 &&
+             data.sequenceNumber is int && data.sequenceNumber >= 0 && data.sequenceNumber <= 1000000;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'birthYear', 'birthMonth', 'birthDay',
+                         'contentMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'birthYear', 'birthMonth', 'birthDay',
+                         'contentMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'birthYear', 'birthMonth', 'birthDay', 'contentMode', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'contentMode', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) && isValidId(prefId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(prefId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'personalIntelligenceEnabled', 'personalMemory',
+                           'nonNsfwIntelligence', 'nsfwIntelligence', 'dialogueGuidelines',
+                           'dialoguePov', 'responseLength', 'dialogueTone',
+                           'temperature', 'historyTurnLimit',
+                           'showQuickDialogueHints', 'autoScrollStreaming',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'personalIntelligenceEnabled', 'personalMemory',
+                           'nonNsfwIntelligence', 'nsfwIntelligence', 'dialogueGuidelines',
+                           'dialoguePov', 'responseLength', 'dialogueTone',
+                           'temperature', 'historyTurnLimit',
+                           'showQuickDialogueHints', 'autoScrollStreaming',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidPersonalSettings(incoming()) &&
+                         (incoming().nsfwIntelligence.size() == 0 || isVerifiedAdultUser(userId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(prefId) &&
+                         isValidPersonalSettings(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         (incoming().nsfwIntelligence.size() == 0 || isVerifiedAdultUser(userId)) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'personalIntelligenceEnabled', 'personalMemory',
+                           'nonNsfwIntelligence', 'nsfwIntelligence', 'dialogueGuidelines',
+                           'dialoguePov', 'responseLength', 'dialogueTone',
+                           'temperature', 'historyTurnLimit',
+                           'showQuickDialogueHints', 'autoScrollStreaming',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(prefId);
+      }
+
+      match /sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'aiName', 'personality', 'scenario',
+                           'userName', 'genre', 'countryName', 'countryFlag', 'currency',
+                           'multiCharacterMode', 'extraAiCharacters', 'sideCharactersEnabled',
+                           'lastMessagePreview', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'aiName', 'personality', 'scenario',
+                           'userName', 'genre', 'countryName', 'countryFlag', 'currency',
+                           'multiCharacterMode', 'extraAiCharacters', 'sideCharactersEnabled',
+                           'npcBots', 'sessionMemory', 'lastMessagePreview', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidSession(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidSessionUpdate(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         (
+                           (
+                             isValidSessionCountryFields(incoming()) &&
+                             isValidSessionCastFields(incoming()) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'aiName', 'personality', 'scenario', 'userName', 'genre',
+                               'countryName', 'countryFlag', 'currency',
+                               'multiCharacterMode', 'extraAiCharacters', 'sideCharactersEnabled',
+                               'npcBots', 'updatedAt'
+                             ])
+                           ) ||
+                           (
+                             isValidSessionCountryFields(incoming()) &&
+                             isValidSessionCastFields(incoming()) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'aiName', 'personality', 'scenario', 'userName', 'genre',
+                               'countryName', 'countryFlag', 'currency',
+                               'multiCharacterMode', 'extraAiCharacters', 'sideCharactersEnabled',
+                               'updatedAt'
+                             ])
+                           ) ||
+                           (
+                             isValidSessionCountryFields(incoming()) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'aiName', 'personality', 'scenario', 'userName', 'genre',
+                               'countryName', 'countryFlag', 'currency', 'updatedAt'
+                             ])
+                           ) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'aiName', 'personality', 'scenario', 'userName', 'genre', 'updatedAt'
+                           ]) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'lastMessagePreview', 'updatedAt'
+                           ]) ||
+                           (
+                             ('npcBots' in incoming()) &&
+                             incoming().npcBots is list &&
+                             incoming().npcBots.size() <= 12 &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'npcBots', 'updatedAt'
+                             ])
+                           ) ||
+                           (
+                             ('sessionMemory' in incoming()) &&
+                             incoming().sessionMemory is string &&
+                             incoming().sessionMemory.size() <= 8000 &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'sessionMemory', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(sessionId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(sessionId) &&
+                           isValidId(messageId) &&
+                           incoming().userId == request.auth.uid &&
+                           incoming().sessionId == sessionId &&
+                           incoming().keys().hasAll([
+                             'userId', 'sessionId', 'role', 'text',
+                             'sequenceNumber', 'createdAt', 'updatedAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'userId', 'sessionId', 'role', 'text',
+                             'sequenceNumber', 'createdAt', 'updatedAt'
+                           ]) &&
+                           incoming().createdAt is timestamp &&
+                           incoming().createdAt <= request.time &&
+                           incoming().updatedAt is timestamp &&
+                           incoming().updatedAt <= request.time &&
+                           isValidMessage(incoming()) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId));
+
+          allow update: if isOwner(userId) &&
+                           isValidId(sessionId) &&
+                           isValidId(messageId) &&
+                           isValidMessage(incoming()) &&
+                           incoming().userId == existing().userId &&
+                           incoming().sessionId == existing().sessionId &&
+                           incoming().role == existing().role &&
+                           incoming().sequenceNumber == existing().sequenceNumber &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().updatedAt is timestamp &&
+                           incoming().updatedAt <= request.time &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId);
+        }
+      }
+    }
+  }
+}
